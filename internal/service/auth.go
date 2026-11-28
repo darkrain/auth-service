@@ -132,10 +132,10 @@ func Login(ctx context.Context, pool *sql.DB, cfg *config.Config, cacheClient *c
 		_ = cacheClient.ResetFailedLogin(ctx, int(userID))
 	}
 
+	if err := checkLoginRoleAfterPassword(ctx, pool, cfg, userID); err != nil {
+		return nil, err
+	}
 	if twoFactorEnabled {
-		if err := checkLoginRole(ctx, pool, cfg, userID); err != nil {
-			return nil, err
-		}
 		challenge, err := StartLoginChallenge(ctx, cacheClient, userID, strings.TrimSpace(deviceUID), ip)
 		if err != nil {
 			return nil, err

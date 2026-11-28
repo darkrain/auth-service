@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"github.com/darkrain/auth-service/internal/config"
 )
@@ -25,10 +26,24 @@ func checkLoginRole(ctx context.Context, pool *sql.DB, cfg *config.Config, userI
 			return nil
 		}
 	}
-	// The account's own site is named, so the page can lead there: with three
-	// brands a pair of domains no longer tells it (theGHub1/docs#253). Whoever
-	// reads this already gave the right password.
-	return fmt.Errorf("%w: account is not available on this domain; brand: %s", ErrForbidden, brandOfRole(role))
+	return fmt.Errorf("%w: account is not available on this domain", ErrForbidden)
+}
+
+// checkLoginRoleAfterPassword is checkLoginRole for a sign-in whose password
+// was right: the refusal names the account's own site, so the page can lead
+// there - with three brands a pair of domains no longer tells it
+// (theGHub1/docs#253). Only someone holding the password reads it; a reset
+// or any check before the password keeps the plain refusal.
+func checkLoginRoleAfterPassword(ctx context.Context, pool *sql.DB, cfg *config.Config, userID int64) error {
+	err := checkLoginRole(ctx, pool, cfg, userID)
+	if err == nil || pool == nil || !errors.Is(err, ErrForbidden) {
+		return err
+	}
+	var role string
+	if pool.QueryRowContext(ctx, "SELECT role FROM users WHERE id=$1", userID).Scan(&role) != nil {
+		return err
+	}
+	return fmt.Errorf("%w; brand: %s", err, brandOfRole(role))
 }
 
 // brandOfRole is the site an account of this role signs in on.
