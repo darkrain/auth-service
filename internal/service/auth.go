@@ -132,10 +132,10 @@ func Login(ctx context.Context, pool *sql.DB, cfg *config.Config, cacheClient *c
 		_ = cacheClient.ResetFailedLogin(ctx, int(userID))
 	}
 
+	if err := checkLoginRoleAfterPassword(ctx, pool, cfg, userID); err != nil {
+		return nil, err
+	}
 	if twoFactorEnabled {
-		if err := checkLoginRole(ctx, pool, cfg, userID); err != nil {
-			return nil, err
-		}
 		challenge, err := StartLoginChallenge(ctx, cacheClient, userID, strings.TrimSpace(deviceUID), ip)
 		if err != nil {
 			return nil, err
@@ -233,7 +233,11 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 
 	// 1b. Resolve role
 	role := strings.TrimSpace(req.Role)
-	if role == "" {
+	// On the affiliate brand the role is the server's: the form offers no
+	// choice, and a request naming another role does not get it.
+	if brandRole := cfg.RegistrationRole(); brandRole != "" {
+		role = brandRole
+	} else if role == "" {
 		if len(cfg.AllowedRoles) > 0 {
 			role = cfg.AllowedRoles[0]
 		} else {
