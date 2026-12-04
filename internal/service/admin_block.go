@@ -14,7 +14,7 @@ import (
 var ErrConflict = errors.New("conflict")
 
 // Staff and system accounts are never blocked from here; only customer roles.
-var blockableRoles = map[string]bool{"model": true, "agency": true, "manager": true, "client": true}
+var blockableRoles = map[string]bool{"model": true, "agency": true, "manager": true, "client": true, "affiliate": true}
 
 // The statuses a working account has. A block keeps it in the audit row and an
 // unblock puts it back; a deactivated account stays deactivated.
