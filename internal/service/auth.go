@@ -101,7 +101,10 @@ func Login(ctx context.Context, pool *sql.DB, cfg *config.Config, cacheClient *c
 		// real identity already, so it signs in and looks around; what is still
 		// gated is being listed and taking work, not reading the app.
 	case "registered":
-		return nil, fmt.Errorf("%w: Account not verified. Please verify your email or phone.", ErrForbidden)
+		// A registration whose code was never confirmed is not an account
+		// (docs#279): signing in answers as for an unknown login, and the
+		// person registers again.
+		return nil, fmt.Errorf("%w: user not found", ErrNotFound)
 	case "banned":
 		return nil, fmt.Errorf("%w: Account is banned.", ErrForbidden)
 	case "deleted":
@@ -132,10 +135,10 @@ func Login(ctx context.Context, pool *sql.DB, cfg *config.Config, cacheClient *c
 		_ = cacheClient.ResetFailedLogin(ctx, int(userID))
 	}
 
+	if err := checkLoginRoleAfterPassword(ctx, pool, cfg, userID); err != nil {
+		return nil, err
+	}
 	if twoFactorEnabled {
-		if err := checkLoginRole(ctx, pool, cfg, userID); err != nil {
-			return nil, err
-		}
 		challenge, err := StartLoginChallenge(ctx, cacheClient, userID, strings.TrimSpace(deviceUID), ip)
 		if err != nil {
 			return nil, err
@@ -233,7 +236,11 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 
 	// 1b. Resolve role
 	role := strings.TrimSpace(req.Role)
-	if role == "" {
+	// On the affiliate brand the role is the server's: the form offers no
+	// choice, and a request naming another role does not get it.
+	if brandRole := cfg.RegistrationRole(); brandRole != "" {
+		role = brandRole
+	} else if role == "" {
 		if len(cfg.AllowedRoles) > 0 {
 			role = cfg.AllowedRoles[0]
 		} else {
@@ -267,7 +274,25 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 		}
 	}
 
-	// 4. Uniqueness check
+	// 4. Uniqueness check. A registration whose code was never confirmed is
+	// not an account and does not hold the contact (docs#279): registering
+	// again replaces it, once its code could be asked for again anyway.
+	if pool != nil {
+		contactType := "phone"
+		if isEmail {
+			contactType = "email"
+		}
+		retryAfter, err := pendingRegistrationRetryAfter(ctx, pool, cfg, contactType, req.Login)
+		if err != nil {
+			return nil, err
+		}
+		if retryAfter > 0 {
+			return nil, &ResendCooldownError{RetryAfterSec: retryAfter}
+		}
+		if _, err := ReleasePendingRegistrations(ctx, pool, contactType, req.Login, 0); err != nil {
+			return nil, err
+		}
+	}
 	if pool != nil {
 		var exists bool
 		var query string

@@ -41,7 +41,8 @@ func TestRegister_Success_Phone(t *testing.T) {
 func TestRegister_DuplicateEmail(t *testing.T) {
 	truncateTables(t)
 
-	registerUser(t, "dup@example.com", "Password1")
+	token := registerUser(t, "dup@example.com", "Password1")
+	verifyUser(t, "dup@example.com", "", token)
 
 	w := doRequest("POST", "/auth/register", map[string]string{
 		"login":    "dup@example.com",
@@ -263,5 +264,101 @@ func TestExpiredRegistrationCleanupReleasesLogin(t *testing.T) {
 	}, "")
 	if w.Code != http.StatusCreated {
 		t.Fatalf("released login must be reusable, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// docs#279: a registration whose code was never confirmed is not an account.
+// Registering again with its email starts anew with a new code; the old
+// attempt, its registration session and its codes are gone.
+func TestRegister_UnconfirmedEmailRegistersAgain(t *testing.T) {
+	truncateTables(t)
+	ctx := context.Background()
+	const login = "unconfirmed@example.com"
+	firstToken := registerUser(t, login, "Password1")
+	var firstID int64
+	if err := testPool.QueryRowContext(ctx, `SELECT id FROM users WHERE email=$1`, login).Scan(&firstID); err != nil {
+		t.Fatal(err)
+	}
+
+	// Right after the first code the contact is not sent another one.
+	w := doRequest("POST", "/auth/register", map[string]string{"login": login, "password": "Password2"}, "")
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("expected 429 with Retry-After while the first code is fresh, got %d: %s", w.Code, w.Body.String())
+	}
+	if code, _ := parseJSON(w)["code"].(string); code != "ERR_VERIFICATION_COOLDOWN" {
+		t.Fatalf("expected ERR_VERIFICATION_COOLDOWN, got %s", w.Body.String())
+	}
+
+	if _, err := testPool.ExecContext(ctx, `UPDATE contact_verifications SET sent_ts = sent_ts - INTERVAL '2 minutes' WHERE user_id=$1`, firstID); err != nil {
+		t.Fatal(err)
+	}
+	secondToken := registerUser(t, login, "Password2")
+	var users, sessions int
+	if err := testPool.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE email=$1`, login).Scan(&users); err != nil {
+		t.Fatal(err)
+	}
+	if err := testPool.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE user_id=$1`, firstID).Scan(&sessions); err != nil {
+		t.Fatal(err)
+	}
+	if users != 1 || sessions != 0 {
+		t.Fatalf("the first attempt must be gone: users=%d sessions of the first=%d", users, sessions)
+	}
+	// The first registration token no longer works; the new one confirms.
+	stale := doRequest("PUT", "/auth/registration/contact", map[string]string{"login": "other@example.com", "device_uid": "d"}, firstToken)
+	if stale.Code != http.StatusUnauthorized {
+		t.Fatalf("the replaced registration token must be gone, got %d: %s", stale.Code, stale.Body.String())
+	}
+	verifyUser(t, login, "", secondToken)
+	loginUser(t, login, "Password2")
+
+	// A confirmed account is never replaced.
+	w = doRequest("POST", "/auth/register", map[string]string{"login": login, "password": "Password3"}, "")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a confirmed account, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// The same for a phone registration.
+func TestRegister_UnconfirmedPhoneRegistersAgain(t *testing.T) {
+	truncateTables(t)
+	ctx := context.Background()
+	const login = "+79990000077"
+	registerUser(t, login, "Password1")
+	if _, err := testPool.ExecContext(ctx, `UPDATE contact_verifications SET sent_ts = sent_ts - INTERVAL '2 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	token := registerUser(t, login, "Password2")
+	verifyUser(t, login, "", token)
+	loginUser(t, login, "Password2")
+}
+
+// A confirmed account takes over a contact somebody left unconfirmed in a
+// registration of their own.
+func TestConfirmedAccountTakesContactFromPendingRegistration(t *testing.T) {
+	truncateTables(t)
+	ctx := context.Background()
+	token := registerUser(t, "owner@example.com", "Password1")
+	verifyUser(t, "owner@example.com", "", token)
+	registerUser(t, "+79990000001", "Password1")
+
+	account := loginUser(t, "owner@example.com", "Password1")
+	requested := doRequest("PUT", "/auth/contact_verifications", map[string]interface{}{
+		"contact_type": "phone", "recipient": "+79990000001", "device_uid": "take-over", "allow_fallback": true,
+		"current_password": "Password1",
+	}, account)
+	if requested.Code != http.StatusOK {
+		t.Fatalf("a pending registration must not hold the phone, got %d: %s", requested.Code, requested.Body.String())
+	}
+	requestID, _ := parseJSON(requested)["value"].(float64)
+	confirmed := doRequest("POST", "/auth/contact_verifications/id/"+numberPath(requestID), map[string]string{"code": "222222"}, account)
+	if confirmed.Code != http.StatusOK {
+		t.Fatalf("confirmation: expected 200, got %d: %s", confirmed.Code, confirmed.Body.String())
+	}
+	var holders int
+	if err := testPool.QueryRowContext(ctx, `SELECT count(*) FROM users WHERE phone=$1`, "+79990000001").Scan(&holders); err != nil {
+		t.Fatal(err)
+	}
+	if holders != 1 {
+		t.Fatalf("expected the phone on the confirmed account only, got %d holders", holders)
 	}
 }

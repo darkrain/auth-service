@@ -194,8 +194,13 @@ func (c *Config) setMessageDefaults() {
 
 // Validate checks that critical config fields are present.
 func (c *Config) Validate() error {
-	if c.RegistrationBrand != "" && c.RegistrationBrand != "iamfree" && c.RegistrationBrand != "topmember" {
+	if c.RegistrationBrand != "" && !IsRegistrationBrand(c.RegistrationBrand) {
 		return fmt.Errorf("config: unknown RegistrationBrand")
+	}
+	// The affiliate brand registers one role, set by the server: an instance
+	// that cannot register it would refuse every registration on its domain.
+	if role := c.RegistrationRole(); role != "" && len(c.AllowedRoles) > 0 && !c.IsValidRole(role) {
+		return fmt.Errorf("config: AllowedRoles must contain %q for RegistrationBrand %q", role, c.RegistrationBrand)
 	}
 	for _, role := range c.AllowedLoginRoles {
 		if strings.TrimSpace(role) == "" {
@@ -259,6 +264,32 @@ func (c *Config) Validate() error {
 		}
 	}
 	return nil
+}
+
+// BrandAffiliate is the partner programme's brand: its domain registers
+// affiliates only, and the role is not the visitor's to choose.
+const (
+	BrandAffiliate = "affiliate"
+	RoleAffiliate  = "affiliate"
+)
+
+// registrationBrands are the brands an instance may register accounts for.
+// The database keeps the same list in users.registration_brand.
+var registrationBrands = map[string]struct{}{"iamfree": {}, "topmember": {}, BrandAffiliate: {}}
+
+// IsRegistrationBrand reports whether brand is one the platform knows.
+func IsRegistrationBrand(brand string) bool {
+	_, ok := registrationBrands[brand]
+	return ok
+}
+
+// RegistrationRole is the role this instance gives every new account whatever
+// the request says, or "" when the visitor chooses among AllowedRoles.
+func (c *Config) RegistrationRole() string {
+	if c.RegistrationBrand == BrandAffiliate {
+		return RoleAffiliate
+	}
+	return ""
 }
 
 // staffRoles are assigned by an administrator, never chosen at registration.

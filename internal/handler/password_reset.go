@@ -105,7 +105,10 @@ func ResetConfirm(pool *sql.DB, cfg *config.Config, cacheClient *cache.Client) g
 		err := service.ConfirmPasswordReset(c.Request.Context(), pool, cfg, cacheClient, req.Login, req.Code, req.DeviceUID, req.NewPassword)
 		if err != nil {
 			switch {
-			case errors.Is(err, service.ErrNotFound):
+			case errors.Is(err, service.ErrNotFound), errors.Is(err, service.ErrForbidden):
+				// An account of another brand's site is answered like an unknown
+				// one: no code was sent here, and nothing is said about it (it
+				// answered 500 before).
 				c.JSON(http.StatusBadRequest, errResp(CodeInvalidCode, "invalid reset code"))
 			case errors.Is(err, service.ErrCodeExpired):
 				c.JSON(http.StatusBadRequest, errResp(CodeCodeExpired, "reset code has expired"))
