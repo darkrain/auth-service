@@ -56,7 +56,7 @@ func CleanupExpiredSessionsAndRegistrations(ctx context.Context, pool *sql.DB, r
 
 	registrations, err := tx.ExecContext(ctx, `
 		DELETE FROM users u
-		WHERE u.verify_status='registered'
+		WHERE u.verify_status='registered' AND NOT u.email_verified AND NOT u.phone_verified
 		  AND u.creation_date < NOW() - ($1 * INTERVAL '1 minute')
 		  AND NOT EXISTS (
 			SELECT 1 FROM sessions s

@@ -46,8 +46,9 @@ func TestLogin_UnverifiedUser_Blocked(t *testing.T) {
 		"password": password,
 	}, "")
 
-	if w.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 for unverified user, got %d: %s", w.Code, w.Body.String())
+	// An unconfirmed registration is not an account (docs#279).
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 for an unconfirmed registration, got %d: %s", w.Code, w.Body.String())
 	}
 	body := parseJSON(w)
 	if body["error"] == nil {

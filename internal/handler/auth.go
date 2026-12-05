@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"database/sql"
@@ -228,6 +229,7 @@ func Me() gin.HandlerFunc {
 //	@Param			request	body		registerRequest	true	"Registration data"
 //	@Success		201		{object}	registerResponse
 //	@Failure		400		{object}	errorResponse
+//	@Failure		429		{object}	errorResponse
 //	@Failure		500		{object}	errorResponse
 //	@Router			/auth/register [post]
 func Register(pool *sql.DB, conn broker.ChannelProvider, cfg *config.Config) gin.HandlerFunc {
@@ -282,6 +284,15 @@ func Register(pool *sql.DB, conn broker.ChannelProvider, cfg *config.Config) gin
 			}
 			if errors.Is(err, service.ErrAlreadyExists) {
 				c.JSON(http.StatusBadRequest, errResp(CodeLoginExists, "Login already registered"))
+				return
+			}
+			// The contact has an unconfirmed registration whose code was
+			// sent a moment ago; a new one may be started shortly (docs#279).
+			if errors.Is(err, service.ErrTooManyRequests) {
+				if retryAfter := service.ResendRetryAfter(err); retryAfter > 0 {
+					c.Header("Retry-After", strconv.Itoa(retryAfter))
+				}
+				c.JSON(http.StatusTooManyRequests, errResp(CodeVerificationCooldown, "A verification code was sent recently"))
 				return
 			}
 			c.JSON(http.StatusInternalServerError, errResp(CodeInternal, "internal server error"))
