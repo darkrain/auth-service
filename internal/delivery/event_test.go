@@ -38,7 +38,7 @@ func TestPublisherDisabledDoesNotRequireBroker(t *testing.T) {
 }
 
 func TestCodeEventsCarryOperatorBrand(t *testing.T) {
-	for _, brand := range []string{"iamfree", "topmember"} {
+	for _, brand := range []string{"iamfree", "topmember", "affiliate"} {
 		cfg := &config.Config{RegistrationBrand: brand, CodeDelivery: config.CodeDeliveryConfig{Email: config.CodeDeliveryEmailConfig{DefaultProvider: "email", AllowedProviders: []string{"email"}}}}
 		for _, purpose := range []string{PurposeRegistrationVerification, PurposeVerification, PurposePasswordReset} {
 			event, err := NewCodeEvent(cfg, CodeRequest{RecipientType: RecipientTypeEmail, Purpose: purpose, Recipient: "fixture@example.invalid"})

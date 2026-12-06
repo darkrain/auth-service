@@ -222,7 +222,7 @@ func confirmContactVerification(pool *sql.DB, conn broker.ChannelProvider, cache
 		ctx := c.Request.Context()
 		change, err := service.ConfirmContactVerification(ctx, pool, cfg, userID, verificationID, inputString(input, "code"))
 		if err != nil {
-			return err
+			return localizedVerificationError(c, err)
 		}
 		token := contextToken(c)
 		if change.Purpose != delivery.PurposeRegistrationVerification {
@@ -299,4 +299,22 @@ func replaceBody(c *gin.Context, input map[string]interface{}) error {
 	c.Request.Body = io.NopCloser(bytes.NewReader(raw))
 	c.Request.ContentLength = int64(len(raw))
 	return nil
+}
+
+// localizedVerificationError says in the reader's language why the code from
+// the letter did not go through: the code screen showed the service's own
+// words, «unauthorized: invalid verification code» (stand walk 05.12).
+func localizedVerificationError(c *gin.Context, err error) error {
+	message := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(message, "invalid verification code"):
+		return fmt.Errorf("%s", module.Translate(c, "contact_verification.errors.invalid_code", "The code is incorrect. Check the letter and enter the code again."))
+	case strings.Contains(message, "has expired"):
+		return fmt.Errorf("%s", module.Translate(c, "contact_verification.errors.expired", "The code has expired. Request a new one."))
+	case strings.Contains(message, "too many verification attempts"):
+		return fmt.Errorf("%s", module.Translate(c, "contact_verification.errors.too_many", "Too many wrong codes. Request a new one."))
+	case strings.Contains(message, "verification request not found"):
+		return fmt.Errorf("%s", module.Translate(c, "contact_verification.errors.not_found", "This code is no longer valid. Request a new one."))
+	}
+	return err
 }

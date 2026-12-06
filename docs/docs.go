@@ -800,6 +800,11 @@ const docTemplate = `{
         "handler.registerRequest": {
             "type": "object",
             "properties": {
+                "access_key": {
+                    "description": "AccessKey is the partner programme's registration key; required where\nthe instance has RequireAccessKey (theGHub1/docs#308).",
+                    "type": "string",
+                    "example": "PARTNER-7K2M9QX4"
+                },
                 "allow_fallback": {
                     "type": "boolean"
                 },

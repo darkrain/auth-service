@@ -41,5 +41,9 @@
     "fields": { "id": "ID", "user_id": "User", "contact_type": "Contact type", "recipient": "Email or Telegram number", "device_uid": "Device ID", "provider": "Delivery provider", "allow_fallback": "Allow fallback", "purpose": "Purpose", "status": "Status", "code": "Verification code", "counter": "Attempts", "sent_at": "Sent", "creation_date": "Created", "expires_at": "Expires" },
     "options": { "email": "Email", "phone": "Telegram number" },
     "errors": { "resend_cooldown": "A verification code was sent recently. Try again in %d seconds.", "recipient_limit": "Codes were already sent to %d different contacts today. Try again tomorrow." }
-  }
+  },
+  "contact_verification.errors.invalid_code": "The code is incorrect. Check the letter and enter the code again.",
+  "contact_verification.errors.expired": "The code has expired. Request a new one.",
+  "contact_verification.errors.too_many": "Too many wrong codes. Request a new one.",
+  "contact_verification.errors.not_found": "This code is no longer valid. Request a new one."
 }
