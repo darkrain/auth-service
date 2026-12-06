@@ -69,3 +69,20 @@ func TestAffiliateBrandRegistersOnlyItsRole(t *testing.T) {
 		}
 	}
 }
+
+// Access keys close the partners' registration only (theGHub1/docs#308): the
+// flag on another brand would close the platform's own, so it cannot start.
+func TestRequireAccessKeyIsTheAffiliateBrandsAlone(t *testing.T) {
+	cfg := brandFixture("affiliate", []string{"affiliate"}, []string{"affiliate"})
+	cfg.RequireAccessKey = true
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("affiliate brand with keys refused: %v", err)
+	}
+	for _, brand := range []string{"", "iamfree", "topmember"} {
+		cfg := brandFixture(brand, []string{"model"}, nil)
+		cfg.RequireAccessKey = true
+		if cfg.Validate() == nil {
+			t.Fatalf("brand %q accepted RequireAccessKey", brand)
+		}
+	}
+}

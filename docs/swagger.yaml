@@ -83,6 +83,12 @@ definitions:
     type: object
   handler.registerRequest:
     properties:
+      access_key:
+        description: |-
+          AccessKey is the partner programme's registration key; required where
+          the instance has RequireAccessKey (theGHub1/docs#308).
+        example: PARTNER-7K2M9QX4
+        type: string
       allow_fallback:
         type: boolean
       device_uid:

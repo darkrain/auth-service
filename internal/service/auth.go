@@ -213,6 +213,8 @@ type RegisterRequest struct {
 	Provider      string
 	AllowFallback bool
 	Locale        string
+	// AccessKey is the partner programme's key; RequireAccessKey asks for it.
+	AccessKey string
 }
 
 // RegisterResult holds the result of a successful registration.
@@ -274,6 +276,16 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 		}
 	}
 
+	// 3b. The partners' brand registers only with a working access key
+	// (docs#308); an empty field is said before anything else is looked up.
+	accessKey := ""
+	if cfg.RequireAccessKey {
+		accessKey = NormalizeAccessKey(req.AccessKey)
+		if accessKey == "" {
+			return nil, ErrAccessKeyRequired
+		}
+	}
+
 	// 4. Uniqueness check. A registration whose code was never confirmed is
 	// not an account and does not hold the contact (docs#279): registering
 	// again replaces it, once its code could be asked for again anyway.
@@ -316,8 +328,21 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 		return nil, fmt.Errorf("bcrypt: %w", err)
 	}
 
-	// 6. Insert user
+	// 6. Insert user. With an access key the key is checked and taken in the
+	// same transaction, under the lock of its row.
 	var userID int64
+	var keyTx *sql.Tx
+	var keyID int64
+	if pool != nil && cfg.RequireAccessKey {
+		keyTx, err = pool.BeginTx(ctx, nil)
+		if err != nil {
+			return nil, fmt.Errorf("db: begin registration: %w", err)
+		}
+		defer keyTx.Rollback()
+		if keyID, err = lockAccessKey(ctx, keyTx, accessKey, time.Now()); err != nil {
+			return nil, err
+		}
+	}
 	if pool != nil {
 		var insertQuery string
 		if isEmail {
@@ -331,8 +356,22 @@ func Register(ctx context.Context, pool *sql.DB, conn broker.ChannelProvider, cf
 			insertQuery = strings.Replace(insertQuery, "'registered')", "'registered', $4)", 1)
 			args = append(args, cfg.RegistrationBrand)
 		}
-		if err := pool.QueryRowContext(ctx, insertQuery, args...).Scan(&userID); err != nil {
+		var row *sql.Row
+		if keyTx != nil {
+			row = keyTx.QueryRowContext(ctx, insertQuery, args...)
+		} else {
+			row = pool.QueryRowContext(ctx, insertQuery, args...)
+		}
+		if err := row.Scan(&userID); err != nil {
 			return nil, fmt.Errorf("db: insert user: %w", err)
+		}
+	}
+	if keyTx != nil {
+		if err := recordAccessKey(ctx, keyTx, userID, keyID); err != nil {
+			return nil, err
+		}
+		if err := keyTx.Commit(); err != nil {
+			return nil, fmt.Errorf("db: commit registration: %w", err)
 		}
 	}
 

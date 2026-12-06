@@ -42,6 +42,9 @@ type registerRequest struct {
 	// Locale is the language of the verification code message; without it
 	// the lang query parameter, then the Accept-Language header decides.
 	Locale string `json:"locale,omitempty" example:"ru"`
+	// AccessKey is the partner programme's registration key; required where
+	// the instance has RequireAccessKey (theGHub1/docs#308).
+	AccessKey string `json:"access_key,omitempty" example:"PARTNER-7K2M9QX4"`
 }
 
 type messageResponse struct {
@@ -252,9 +255,19 @@ func Register(pool *sql.DB, conn broker.ChannelProvider, cfg *config.Config) gin
 		result, err := service.Register(c.Request.Context(), pool, conn, cfg, service.RegisterRequest{
 			Login: req.Login, Password: req.Password, Role: req.Role, DeviceUID: req.DeviceUID,
 			Provider: req.Provider, AllowFallback: req.AllowFallback,
-			Locale: CodeLocale(c, cfg, req.Locale),
+			Locale: CodeLocale(c, cfg, req.Locale), AccessKey: req.AccessKey,
 		})
 		if err != nil {
+			// One answer for a key that is wrong, off, past its date or used
+			// up: it does not tell whether such a key exists (docs#308).
+			if errors.Is(err, service.ErrAccessKeyRequired) {
+				c.JSON(http.StatusBadRequest, errResp(CodeAccessKeyRequired, "An access key is required to register"))
+				return
+			}
+			if errors.Is(err, service.ErrAccessKeyInvalid) {
+				c.JSON(http.StatusBadRequest, errResp(CodeAccessKeyInvalid, "The access key does not fit or no longer works"))
+				return
+			}
 			if errors.Is(err, service.ErrInvalidEmail) {
 				c.JSON(http.StatusBadRequest, errResp(CodeInvalidEmail, "Invalid email format"))
 				return

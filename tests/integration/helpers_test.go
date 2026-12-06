@@ -177,6 +177,7 @@ func truncateTables(t *testing.T) {
 		`DELETE FROM confirm_codes`,
 		`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE role != 'system')`,
 		`DELETE FROM users WHERE role != 'system'`,
+		`DELETE FROM affiliate_access_keys`,
 	}
 	for _, stmt := range statements {
 		if _, err := testPool.ExecContext(ctx, stmt); err != nil {

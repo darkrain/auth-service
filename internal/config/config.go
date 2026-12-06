@@ -120,6 +120,11 @@ type Config struct {
 	AllowedRoles                  []string            `json:"AllowedRoles"`
 	AllowedLoginRoles             []string            `json:"AllowedLoginRoles"`
 	RegistrationBrand             string              `json:"RegistrationBrand"`
+	// RequireAccessKey closes registration to visitors without a working
+	// access key of the partner programme (theGHub1/docs#308). It is the
+	// affiliate brand's alone: brand_runtime.configure_auth sets it for
+	// auth-affiliate and nobody else.
+	RequireAccessKey bool `json:"RequireAccessKey"`
 }
 
 func Load(path string) (*Config, error) {
@@ -201,6 +206,11 @@ func (c *Config) Validate() error {
 	// that cannot register it would refuse every registration on its domain.
 	if role := c.RegistrationRole(); role != "" && len(c.AllowedRoles) > 0 && !c.IsValidRole(role) {
 		return fmt.Errorf("config: AllowedRoles must contain %q for RegistrationBrand %q", role, c.RegistrationBrand)
+	}
+	// Keys are the partner programme's: on another brand the flag would
+	// close the platform's own registration.
+	if c.RequireAccessKey && c.RegistrationBrand != BrandAffiliate {
+		return fmt.Errorf("config: RequireAccessKey is for RegistrationBrand %q only", BrandAffiliate)
 	}
 	for _, role := range c.AllowedLoginRoles {
 		if strings.TrimSpace(role) == "" {
