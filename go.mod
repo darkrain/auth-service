@@ -5,7 +5,7 @@ go 1.26.2
 toolchain go1.27.4
 
 require (
-	github.com/darkrain/request-generator v1.0.0
+	github.com/darkrain/request-generator v1.1.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-jet/jet/v2 v2.16.0
 	github.com/jackc/pgx/v5 v5.10.0
