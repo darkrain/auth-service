@@ -56,7 +56,7 @@ func CleanupExpiredSessionsAndRegistrations(ctx context.Context, pool *sql.DB, r
 
 	registrations, err := tx.ExecContext(ctx, `
 		DELETE FROM users u
-		WHERE u.verify_status='registered'
+		WHERE u.verify_status='registered' AND NOT u.email_verified AND NOT u.phone_verified
 		  AND u.creation_date < NOW() - ($1 * INTERVAL '1 minute')
 		  AND NOT EXISTS (
 			SELECT 1 FROM sessions s
@@ -110,4 +110,39 @@ func StartSessionCleanup(ctx context.Context, pool *sql.DB, logger *log.Logger, 
 			}
 		}
 	}()
+}
+
+// ConnectWaiting connects like Connect, and while PostgreSQL does not answer it
+// tries again every few seconds until wait runs out (theGHub1/docs#287). A pod
+// started while the release holds the database behind maintenance used to log
+// "PostgreSQL not available", serve without a database and stay not ready for
+// good: every route that needs one had been built without it. Waiting keeps it
+// unready until the database answers; past wait the caller exits and the
+// cluster starts it again.
+func ConnectWaiting(ctx context.Context, cfg *config.Config, wait, every time.Duration, logf func(string, ...any)) (*sql.DB, error) {
+	return connectWaiting(ctx, func() (*sql.DB, error) { return Connect(cfg) }, wait, every, logf)
+}
+
+func connectWaiting(ctx context.Context, connect func() (*sql.DB, error), wait, every time.Duration, logf func(string, ...any)) (*sql.DB, error) {
+	if every <= 0 {
+		every = 2 * time.Second
+	}
+	deadline := time.Now().Add(wait)
+	for attempt := 1; ; attempt++ {
+		pool, err := connect()
+		if err == nil {
+			return pool, nil
+		}
+		if wait <= 0 || !time.Now().Add(every).Before(deadline) {
+			return nil, err
+		}
+		if logf != nil {
+			logf("PostgreSQL not available yet (attempt %d), retrying in %s: %v", attempt, every, err)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(every):
+		}
+	}
 }

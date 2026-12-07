@@ -26,6 +26,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"os/signal"
 	"syscall"
 	"time"
@@ -89,7 +90,13 @@ func main() {
 
 	// PostgreSQL
 	var pgPool *sql.DB
-	rawPool, err := db.Connect(cfg)
+	// A database that is not there yet (a release's maintenance window) is
+	// waited for; one that never comes ends the process, and the cluster
+	// starts it again instead of keeping a pod that can never become ready.
+	rawPool, err := db.ConnectWaiting(ctx, cfg, postgresStartupWait(), 3*time.Second, log.Printf)
+	if err != nil && postgresStartupWait() > 0 {
+		log.Fatalf("PostgreSQL not available: %v", err)
+	}
 	if err != nil {
 		log.Printf("WARNING: PostgreSQL not available: %v", err)
 	} else {
@@ -309,4 +316,19 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("server shutdown error: %v", err)
 	}
+}
+
+// postgresStartupWait is how long the service waits for PostgreSQL at start:
+// IAMFREE_POSTGRES_STARTUP_WAIT (a Go duration, "0" to keep the old behaviour
+// of starting without a database), 5 minutes by default.
+func postgresStartupWait() time.Duration {
+	raw := strings.TrimSpace(os.Getenv("IAMFREE_POSTGRES_STARTUP_WAIT"))
+	if raw == "" {
+		return 5 * time.Minute
+	}
+	wait, err := time.ParseDuration(raw)
+	if err != nil || wait < 0 {
+		return 5 * time.Minute
+	}
+	return wait
 }

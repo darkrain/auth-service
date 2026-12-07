@@ -185,6 +185,32 @@ The response contains the new `verification_id`. Expired unfinished
 registrations are removed by the hourly auth cleanup after their registration
 token TTL; this releases mistyped email addresses and phone numbers.
 
+### Registration by access key (partner programme)
+
+An instance with `"RequireAccessKey": true` registers only with an access key
+of the partner programme (theGHub1/docs#308). The flag is allowed only together
+with `"RegistrationBrand": "affiliate"`; the deployment sets it for
+`auth-affiliate` alone (`docs/infra/brand_runtime.py`). The request carries the
+key in `access_key`:
+
+```json
+POST /auth/register
+
+{ "login": "partner@example.com", "password": "Password1!", "access_key": "PARTNER-7K2M9QX4", "device_uid": "web-device-123" }
+```
+
+The key is read in capitals without spaces. It must exist in
+`affiliate_access_keys`, be enabled, not expired and below its registration
+limit. It is checked and taken in the transaction that inserts the user, under
+`SELECT ... FOR UPDATE` of the key row, so a one-time key sent twice at the same
+moment admits one registration. The new user is recorded in
+`affiliate_key_registrations`; releasing an unconfirmed registration deletes
+that row with the user and frees the place on the key. A missing key answers
+`400 ERR_ACCESS_KEY_REQUIRED`; a key that does not exist, is disabled, expired
+or used up answers the same `400 ERR_ACCESS_KEY_INVALID`, so the answer does
+not reveal whether a key exists. Keys, applications and the admin side are
+described in the API repository, `docs/affiliate-access-keys.md`.
+
 For an authenticated account, the same module adds a missing second sign-in
 contact. The authenticated user ID comes from `GET /auth/me`; the account
 security view exposes the localized modal action metadata used by a client.

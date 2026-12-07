@@ -164,7 +164,9 @@ func PrepareContactVerification(ctx context.Context, pool *sql.DB, cfg *config.C
 		if request.ContactType == "phone" {
 			column = "phone"
 		}
-		query := fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM users WHERE %s=$1 AND id<>$2)", column)
+		// A pending registration does not hold the contact (docs#279); it is
+		// released when the contact is written to this account.
+		query := fmt.Sprintf("SELECT EXISTS(SELECT 1 FROM users WHERE %s=$1 AND id<>$2 AND NOT (%s))", column, pendingRegistrationSQL)
 		if err := pool.QueryRowContext(ctx, query, request.Recipient, request.UserID).Scan(&exists); err != nil {
 			return nil, fmt.Errorf("check contact availability: %w", err)
 		}
@@ -339,6 +341,9 @@ func ChangeRegistrationContact(ctx context.Context, pool *sql.DB, conn broker.Ch
 		return nil, fmt.Errorf("expire previous registration codes: %w", err)
 	}
 
+	if _, err = ReleasePendingRegistrations(ctx, tx, prepared.ContactType, prepared.Recipient, prepared.UserID); err != nil {
+		return nil, err
+	}
 	switch prepared.ContactType {
 	case "email":
 		_, err = tx.ExecContext(ctx, `
@@ -459,6 +464,11 @@ func ConfirmContactVerification(ctx context.Context, pool *sql.DB, cfg *config.C
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load current contact: %w", err)
+	}
+	// Someone else's registration left unconfirmed does not keep the contact
+	// from the account that confirmed it (docs#279).
+	if _, err = ReleasePendingRegistrations(ctx, tx, contactType, recipient, userID); err != nil {
+		return nil, err
 	}
 	if _, err = tx.ExecContext(ctx, statement, recipient, userID); err != nil {
 		return nil, fmt.Errorf("update verified contact: %w", err)
