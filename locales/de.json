@@ -1,0 +1,116 @@
+{
+  "account_security": {
+    "errors": {
+      "two_factor_enabled": "Die Zwei-Faktor-Authentifizierung ist bereits aktiv. Deaktiviere zuerst den aktuellen Authenticator und verbinde dann einen neuen.",
+      "current_password": "Das aktuelle Passwort ist falsch.",
+      "two_factor_required": "Gib den Code aus deiner Authenticator-App ein.",
+      "two_factor_invalid": "Der Authenticator-Code ist falsch."
+    },
+    "label": "Konto & Sicherheit",
+    "subtitle": "Verwalte verifizierte Kontakte für die Anmeldung und die Kontowiederherstellung.",
+    "actions": {
+      "view": "Konto & Sicherheit"
+    },
+    "fields": {
+      "id": "ID",
+      "email": "E-Mail",
+      "email_verified": "E-Mail verifiziert",
+      "phone": "Telegram-Nummer",
+      "phone_verified": "Telegram-Nummer verifiziert",
+      "role": "Rolle",
+      "verify_status": "Kontostatus",
+      "two_factor_enabled": "Zwei-Faktor-Authentifizierung",
+      "password_updated_at": "Passwort geändert"
+    },
+    "contacts": {
+      "title": "Anmeldekontakte",
+      "subtitle": "Füge eine zweite Anmeldemethode hinzu. Ein neuer Kontakt ist erst nach der Code-Bestätigung verfügbar.",
+      "email": {
+        "title": "E-Mail",
+        "text": "E-Mail hinzufügen oder ersetzen",
+        "action": "Ändern"
+      },
+      "phone": {
+        "title": "Telegram-Nummer",
+        "text": "Telegram-Nummer hinzufügen oder ersetzen",
+        "action": "Ändern"
+      }
+    },
+    "password": {
+      "label": "Passwort",
+      "action": "Ändern",
+      "new_password": "Neues Passwort"
+    },
+    "two_factor": {
+      "label": "Zwei-Faktor-Authentifizierung",
+      "action": "Einrichten",
+      "secret": "2FA-Schlüssel",
+      "confirmed_at": "2FA bestätigt"
+    },
+    "sessions": {
+      "label": "Aktive Sitzungen",
+      "action": "Öffnen",
+      "fields": {
+        "id": "ID",
+        "auth_type": "Anmeldemethode",
+        "device_uid": "Gerät",
+        "ip": "IP-Adresse",
+        "creation_date": "Angemeldet",
+        "last_seen_at": "Letzte Aktivität",
+        "expire_date": "Läuft ab",
+        "blocked": "Widerrufen"
+      },
+      "actions": {
+        "list": "Aktive Sitzungen",
+        "delete": "Sitzung beenden"
+      }
+    },
+    "deactivate": {
+      "label": "Kontodeaktivierung",
+      "action": "Deaktivieren",
+      "deactivated_at": "Deaktiviert"
+    },
+    "status": {
+      "verified": "Verifiziert",
+      "not_verified": "Nicht verifiziert"
+    }
+  },
+  "contact_verifications": {
+    "label": "Kontaktverifizierung",
+    "actions": {
+      "list": "Kontaktverifizierungen",
+      "view": "Verifizierung ansehen",
+      "add": "Code senden",
+      "update": "Code bestätigen",
+      "defrec": "Neue Kontaktverifizierung"
+    },
+    "fields": {
+      "id": "ID",
+      "user_id": "Nutzer",
+      "contact_type": "Kontaktart",
+      "recipient": "E-Mail oder Telegram-Nummer",
+      "device_uid": "Geräte-ID",
+      "provider": "Zustelldienst",
+      "allow_fallback": "Ausweichkanal erlauben",
+      "purpose": "Zweck",
+      "status": "Status",
+      "code": "Bestätigungscode",
+      "counter": "Versuche",
+      "sent_at": "Gesendet",
+      "creation_date": "Erstellt",
+      "expires_at": "Läuft ab"
+    },
+    "options": {
+      "email": "E-Mail",
+      "phone": "Telegram-Nummer"
+    },
+    "errors": {
+      "resend_cooldown": "Ein Bestätigungscode wurde gerade erst gesendet. Versuche es in %d Sekunden erneut.",
+      "recipient_limit": "Heute wurden bereits Codes an %d verschiedene Kontakte gesendet. Versuche es morgen erneut."
+    }
+  },
+  "contact_verification.errors.invalid_code": "Der Code ist falsch. Prüfe die Nachricht und gib den Code erneut ein.",
+  "contact_verification.errors.expired": "Der Code ist abgelaufen. Fordere einen neuen an.",
+  "contact_verification.errors.too_many": "Zu viele falsche Codes. Fordere einen neuen an.",
+  "contact_verification.errors.not_found": "Dieser Code ist nicht mehr gültig. Fordere einen neuen an."
+}

@@ -1,0 +1,116 @@
+{
+  "account_security": {
+    "errors": {
+      "two_factor_enabled": "La autenticación en dos pasos ya está activada. Desactiva primero el autenticador actual y luego conecta uno nuevo.",
+      "current_password": "La contraseña actual es incorrecta.",
+      "two_factor_required": "Introduce el código de tu app de autenticación.",
+      "two_factor_invalid": "El código del autenticador es incorrecto."
+    },
+    "label": "Cuenta y seguridad",
+    "subtitle": "Gestiona los contactos verificados que se usan para iniciar sesión y recuperar la cuenta.",
+    "actions": {
+      "view": "Cuenta y seguridad"
+    },
+    "fields": {
+      "id": "ID",
+      "email": "Email",
+      "email_verified": "Email verificado",
+      "phone": "Número de Telegram",
+      "phone_verified": "Número de Telegram verificado",
+      "role": "Rol",
+      "verify_status": "Estado de la cuenta",
+      "two_factor_enabled": "Autenticación en dos pasos",
+      "password_updated_at": "Contraseña actualizada"
+    },
+    "contacts": {
+      "title": "Contactos de inicio de sesión",
+      "subtitle": "Añade un segundo método de inicio de sesión. Un contacto nuevo solo estará disponible tras verificar el código.",
+      "email": {
+        "title": "Email",
+        "text": "Añadir o cambiar el email",
+        "action": "Cambiar"
+      },
+      "phone": {
+        "title": "Número de Telegram",
+        "text": "Añade o cambia tu número de Telegram",
+        "action": "Cambiar"
+      }
+    },
+    "password": {
+      "label": "Contraseña",
+      "action": "Cambiar",
+      "new_password": "Nueva contraseña"
+    },
+    "two_factor": {
+      "label": "Autenticación en dos pasos",
+      "action": "Configurar",
+      "secret": "Secreto 2FA",
+      "confirmed_at": "2FA confirmada"
+    },
+    "sessions": {
+      "label": "Sesiones activas",
+      "action": "Abrir",
+      "fields": {
+        "id": "ID",
+        "auth_type": "Método de inicio de sesión",
+        "device_uid": "Dispositivo",
+        "ip": "Dirección IP",
+        "creation_date": "Inicio de sesión",
+        "last_seen_at": "Última actividad",
+        "expire_date": "Caduca",
+        "blocked": "Revocada"
+      },
+      "actions": {
+        "list": "Sesiones activas",
+        "delete": "Revocar sesión"
+      }
+    },
+    "deactivate": {
+      "label": "Desactivación de la cuenta",
+      "action": "Desactivar",
+      "deactivated_at": "Desactivada"
+    },
+    "status": {
+      "verified": "Verificado",
+      "not_verified": "No verificado"
+    }
+  },
+  "contact_verifications": {
+    "label": "Verificación de contacto",
+    "actions": {
+      "list": "Verificaciones de contacto",
+      "view": "Ver verificación",
+      "add": "Enviar código",
+      "update": "Confirmar código",
+      "defrec": "Nueva verificación de contacto"
+    },
+    "fields": {
+      "id": "ID",
+      "user_id": "Usuario",
+      "contact_type": "Tipo de contacto",
+      "recipient": "Email o número de Telegram",
+      "device_uid": "ID del dispositivo",
+      "provider": "Proveedor de envío",
+      "allow_fallback": "Permitir alternativa",
+      "purpose": "Finalidad",
+      "status": "Estado",
+      "code": "Código de verificación",
+      "counter": "Intentos",
+      "sent_at": "Enviado",
+      "creation_date": "Creado",
+      "expires_at": "Caduca"
+    },
+    "options": {
+      "email": "Email",
+      "phone": "Número de Telegram"
+    },
+    "errors": {
+      "resend_cooldown": "Se envió un código de verificación hace poco. Inténtalo de nuevo en %d segundos.",
+      "recipient_limit": "Hoy ya se enviaron códigos a %d contactos distintos. Inténtalo de nuevo mañana."
+    }
+  },
+  "contact_verification.errors.invalid_code": "El código es incorrecto. Revisa el mensaje e introduce el código de nuevo.",
+  "contact_verification.errors.expired": "El código ha caducado. Solicita uno nuevo.",
+  "contact_verification.errors.too_many": "Demasiados códigos incorrectos. Solicita uno nuevo.",
+  "contact_verification.errors.not_found": "Este código ya no es válido. Solicita uno nuevo."
+}
