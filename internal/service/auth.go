@@ -18,6 +18,14 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
+type AccountBannedError struct {
+	Until sql.NullTime
+	Known bool
+}
+
+func (e *AccountBannedError) Error() string { return "forbidden: Account is banned." }
+func (e *AccountBannedError) Unwrap() error { return ErrForbidden }
+
 // ErrValidation is returned when request data is invalid.
 var ErrValidation = errors.New("validation error")
 
@@ -106,7 +114,11 @@ func Login(ctx context.Context, pool *sql.DB, cfg *config.Config, cacheClient *c
 		// person registers again.
 		return nil, fmt.Errorf("%w: user not found", ErrNotFound)
 	case "banned":
-		return nil, fmt.Errorf("%w: Account is banned.", ErrForbidden)
+		ban := &AccountBannedError{}
+		if pool != nil {
+			ban.Known = pool.QueryRowContext(ctx, `SELECT banned_until FROM users WHERE id = $1`, userID).Scan(&ban.Until) == nil
+		}
+		return nil, ban
 	case "deleted":
 		return nil, fmt.Errorf("%w: Account not found.", ErrForbidden)
 	default:

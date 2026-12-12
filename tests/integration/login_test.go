@@ -3,6 +3,7 @@ package integration
 import (
 	"net/http"
 	"testing"
+	"time"
 )
 
 func TestLogin_Success(t *testing.T) {
@@ -110,5 +111,33 @@ func TestLogin_InvalidJSON(t *testing.T) {
 	// nil body should fail binding
 	if w.Code == http.StatusOK {
 		t.Fatalf("expected non-200 for invalid body, got %d", w.Code)
+	}
+}
+
+func TestLogin_BanExpiryAndPermanentAreExplicit(t *testing.T) {
+	truncateTables(t)
+	login, password := "ban-expiry@example.com", "Password1"
+	id, _ := verifiedAccount(t, login, password)
+	until := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
+	if _, err := testPool.Exec(`UPDATE users SET verify_status='banned',banned_until=$2 WHERE id=$1`, id, until); err != nil {
+		t.Fatal(err)
+	}
+	request := func() map[string]interface{} {
+		w := doRequest("POST", "/auth/login", map[string]string{"login": login, "password": password}, "")
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("blocked login: %d %s", w.Code, w.Body.String())
+		}
+		return parseJSON(w)
+	}
+	body := request()
+	if body["code"] != "ERR_BANNED" || body["banned_until"] != until.Format(time.RFC3339) || body["ban_permanent"] != false {
+		t.Fatalf("timed ban: %v", body)
+	}
+	if _, err := testPool.Exec(`UPDATE users SET banned_until=NULL WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	body = request()
+	if body["ban_permanent"] != true || body["banned_until"] != nil {
+		t.Fatalf("permanent ban: %v", body)
 	}
 }
