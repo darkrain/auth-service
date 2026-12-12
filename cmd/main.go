@@ -276,13 +276,13 @@ func main() {
 				return middleware.Auth(pgPool, cacheClient, cfg.AllowedLoginRoles)
 			},
 		)
-		generator.Locales = []locale.Lang{locale.RU, locale.EN}
+		// The interface languages of the platform (ru, en, de, fr, es).
+		generator.Locales = []locale.Lang{locale.RU, locale.EN, "de", "fr", "es"}
 		generator.DefaultLocale = locale.EN
-		if err := generator.LoadTranslationsFile(locale.RU, "locales/ru.json"); err != nil {
-			log.Printf("WARNING: load ru generator translations: %v", err)
-		}
-		if err := generator.LoadTranslationsFile(locale.EN, "locales/en.json"); err != nil {
-			log.Printf("WARNING: load en generator translations: %v", err)
+		for _, lang := range generator.Locales {
+			if err := generator.LoadTranslationsFile(lang, "locales/"+string(lang)+".json"); err != nil {
+				log.Printf("WARNING: load %s generator translations: %v", lang, err)
+			}
 		}
 		generator.Run()
 	}

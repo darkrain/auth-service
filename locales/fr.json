@@ -1,0 +1,116 @@
+{
+  "account_security": {
+    "errors": {
+      "two_factor_enabled": "L’authentification à deux facteurs est déjà activée. Désactivez d’abord l’authentificateur actuel, puis connectez-en un nouveau.",
+      "current_password": "Le mot de passe actuel est incorrect.",
+      "two_factor_required": "Saisissez le code de votre application d’authentification.",
+      "two_factor_invalid": "Le code d’authentification est incorrect."
+    },
+    "label": "Compte et sécurité",
+    "subtitle": "Gérez les contacts vérifiés utilisés pour la connexion et la récupération du compte.",
+    "actions": {
+      "view": "Compte et sécurité"
+    },
+    "fields": {
+      "id": "ID",
+      "email": "E-mail",
+      "email_verified": "E-mail vérifié",
+      "phone": "Numéro Telegram",
+      "phone_verified": "Numéro Telegram vérifié",
+      "role": "Rôle",
+      "verify_status": "Statut du compte",
+      "two_factor_enabled": "Authentification à deux facteurs",
+      "password_updated_at": "Mot de passe modifié"
+    },
+    "contacts": {
+      "title": "Contacts de connexion",
+      "subtitle": "Ajoutez un second mode de connexion. Un nouveau contact n’est disponible qu’après vérification par code.",
+      "email": {
+        "title": "E-mail",
+        "text": "Ajouter ou remplacer l’e-mail",
+        "action": "Modifier"
+      },
+      "phone": {
+        "title": "Numéro Telegram",
+        "text": "Ajouter ou remplacer votre numéro Telegram",
+        "action": "Modifier"
+      }
+    },
+    "password": {
+      "label": "Mot de passe",
+      "action": "Modifier",
+      "new_password": "Nouveau mot de passe"
+    },
+    "two_factor": {
+      "label": "Authentification à deux facteurs",
+      "action": "Configurer",
+      "secret": "Clé secrète 2FA",
+      "confirmed_at": "2FA confirmée"
+    },
+    "sessions": {
+      "label": "Sessions actives",
+      "action": "Ouvrir",
+      "fields": {
+        "id": "ID",
+        "auth_type": "Mode de connexion",
+        "device_uid": "Appareil",
+        "ip": "Adresse IP",
+        "creation_date": "Connecté le",
+        "last_seen_at": "Dernière activité",
+        "expire_date": "Expire le",
+        "blocked": "Révoquée"
+      },
+      "actions": {
+        "list": "Sessions actives",
+        "delete": "Révoquer la session"
+      }
+    },
+    "deactivate": {
+      "label": "Désactivation du compte",
+      "action": "Désactiver",
+      "deactivated_at": "Désactivé le"
+    },
+    "status": {
+      "verified": "Vérifié",
+      "not_verified": "Non vérifié"
+    }
+  },
+  "contact_verifications": {
+    "label": "Vérification du contact",
+    "actions": {
+      "list": "Vérifications des contacts",
+      "view": "Voir la vérification",
+      "add": "Envoyer le code",
+      "update": "Confirmer le code",
+      "defrec": "Nouvelle vérification de contact"
+    },
+    "fields": {
+      "id": "ID",
+      "user_id": "Utilisateur",
+      "contact_type": "Type de contact",
+      "recipient": "E-mail ou numéro Telegram",
+      "device_uid": "ID de l’appareil",
+      "provider": "Service d’envoi",
+      "allow_fallback": "Autoriser un canal de secours",
+      "purpose": "Objet",
+      "status": "Statut",
+      "code": "Code de vérification",
+      "counter": "Tentatives",
+      "sent_at": "Envoyé le",
+      "creation_date": "Créé le",
+      "expires_at": "Expire le"
+    },
+    "options": {
+      "email": "E-mail",
+      "phone": "Numéro Telegram"
+    },
+    "errors": {
+      "resend_cooldown": "Un code de vérification a été envoyé récemment. Réessayez dans %d secondes.",
+      "recipient_limit": "Des codes ont déjà été envoyés aujourd’hui à %d contacts différents. Réessayez demain."
+    }
+  },
+  "contact_verification.errors.invalid_code": "Le code est incorrect. Vérifiez le message et saisissez à nouveau le code.",
+  "contact_verification.errors.expired": "Le code a expiré. Demandez-en un nouveau.",
+  "contact_verification.errors.too_many": "Trop de codes erronés. Demandez-en un nouveau.",
+  "contact_verification.errors.not_found": "Ce code n’est plus valide. Demandez-en un nouveau."
+}
