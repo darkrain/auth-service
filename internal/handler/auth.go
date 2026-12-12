@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"database/sql"
 	"github.com/darkrain/auth-service/internal/broker"
@@ -120,7 +121,15 @@ func Login(pool *sql.DB, _ broker.ChannelProvider, cfg *config.Config, cacheClie
 				default:
 					errCode = CodeForbidden
 				}
-				c.JSON(http.StatusForbidden, errResp(errCode, msg))
+				response := errResp(errCode, msg)
+				var ban *service.AccountBannedError
+				if errors.As(err, &ban) && ban.Known {
+					response["ban_permanent"] = !ban.Until.Valid
+					if ban.Until.Valid {
+						response["banned_until"] = ban.Until.Time.UTC().Format(time.RFC3339)
+					}
+				}
+				c.JSON(http.StatusForbidden, response)
 			case errors.Is(err, service.ErrUnauthorized):
 				c.JSON(http.StatusUnauthorized, errResp(CodeInvalidCredentials, "invalid credentials"))
 			default:

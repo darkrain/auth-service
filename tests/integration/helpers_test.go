@@ -38,6 +38,9 @@ var (
 
 // repoRoot returns the absolute path to the repository root.
 func repoRoot() string {
+	if root := os.Getenv("AUTH_TEST_ROOT"); root != "" {
+		return root
+	}
 	_, filename, _, _ := runtime.Caller(0)
 	// tests/integration/helpers_test.go -> ../../
 	return filepath.Join(filepath.Dir(filename), "..", "..")
