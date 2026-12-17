@@ -1,11 +1,11 @@
 package middleware
 
 import (
+	"database/sql"
 	"net/http"
 	"strings"
 	"time"
 
-	"database/sql"
 	"github.com/darkrain/auth-service/internal/cache"
 	"github.com/gin-gonic/gin"
 )
@@ -18,8 +18,8 @@ const (
 )
 
 // Auth middleware validates Bearer token or X-API-Key header.
-// It checks the Redis cache first; on cache miss it queries the sessions table,
-// then caches the result with TTL = expire_date - now.
+// PostgreSQL is authoritative for session and account state. Redis only
+// throttles updates of the session activity timestamp.
 func Auth(pool *sql.DB, cacheClient *cache.Client, loginPolicies ...[]string) gin.HandlerFunc {
 	allowed := func(role string) bool {
 		if len(loginPolicies) == 0 || len(loginPolicies[0]) == 0 {
@@ -51,39 +51,6 @@ func Auth(pool *sql.DB, cacheClient *cache.Client, loginPolicies ...[]string) gi
 			return
 		}
 
-		// 1. Check Redis cache
-		if cacheClient != nil {
-			if sd, err := cacheClient.GetSession(c.Request.Context(), token); err == nil && sd != nil {
-				if !allowed(sd.Role) {
-					c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "account is not available on this domain", "code": codeForbidden})
-					return
-				}
-				if sd.AuthType != "registration" && !activeVerifyStatus(sd.VerifyStatus) {
-					c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "account is not active", "code": codeUnauthorized})
-					return
-				}
-				// Restrict registration tokens
-				if sd.AuthType == "registration" {
-					if !registrationVerificationRequest(c.Request.Method, c.FullPath()) {
-						c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Registration token can only be used for account verification", "code": codeRegistrationToken})
-						return
-					}
-				}
-				c.Set("user_id", sd.UserID)
-				c.Set("session_id", sd.SessionID)
-				c.Set("email", sd.Email)
-				c.Set("phone", sd.Phone)
-				c.Set("role", sd.Role)
-				c.Set("verify_status", sd.VerifyStatus)
-				c.Set("auth_type", sd.AuthType)
-				c.Set("token", token)
-				touchSession(c, pool, cacheClient, sd.SessionID, sd.AuthType)
-				c.Next()
-				return
-			}
-		}
-
-		// 2. Cache miss — query DB
 		if pool == nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "database unavailable", "code": codeUnauthorized})
 			return
@@ -130,33 +97,6 @@ func Auth(pool *sql.DB, cacheClient *cache.Client, loginPolicies ...[]string) gi
 			if !registrationVerificationRequest(c.Request.Method, c.FullPath()) {
 				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "Registration token can only be used for account verification", "code": codeRegistrationToken})
 				return
-			}
-		}
-
-		// 3. Store in Redis cache with TTL = expire_date - now
-		if cacheClient != nil {
-			sd := &cache.SessionData{
-				SessionID:    sessionID,
-				UserID:       userID,
-				Email:        email,
-				Phone:        phone,
-				Role:         role,
-				VerifyStatus: verifyStatus,
-				AuthType:     authType,
-			}
-			var ttl time.Duration
-			if expireDate != nil {
-				ttl = time.Until(*expireDate)
-			} else {
-				ttl = 24 * time.Hour // default TTL for API keys without expiry
-			}
-			// Cap TTL at 15 minutes so bans/role changes take effect quickly (HIGH-5)
-			const maxCacheTTL = 15 * time.Minute
-			if ttl > maxCacheTTL {
-				ttl = maxCacheTTL
-			}
-			if ttl > 0 {
-				_ = cacheClient.SetSession(c.Request.Context(), token, sd, ttl)
 			}
 		}
 

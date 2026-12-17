@@ -1,8 +1,12 @@
 package integration
 
 import (
+	"context"
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/darkrain/auth-service/internal/cache"
 )
 
 func TestLogout_Success(t *testing.T) {
@@ -70,5 +74,36 @@ func TestLogout_InvalidToken(t *testing.T) {
 	// Our service does UPDATE sessions SET blocked=true WHERE token=$1 — 0 rows affected but no error
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200 for invalid token logout (idempotent), got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestSessionRevocationWithCachedIdentity(t *testing.T) {
+	truncateTables(t)
+	const login, password = "cached-session@example.com", "Password1"
+	registerUser(t, login, password)
+	verifyUser(t, login, "device-cached-session")
+	token := loginUser(t, login, password)
+
+	ctx := context.Background()
+	var session cache.SessionData
+	err := testPool.QueryRowContext(ctx, `SELECT s.id, s.user_id, u.email, u.role, u.verify_status, s.auth_type
+		FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = $1`, token).
+		Scan(&session.SessionID, &session.UserID, &session.Email, &session.Role, &session.VerifyStatus, &session.AuthType)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := testCache.SetSession(ctx, token, &session, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = testCache.DeleteSession(ctx, token) })
+
+	if w := doRequest("GET", "/auth/me", nil, token); w.Code != http.StatusOK {
+		t.Fatalf("active session returned %d: %s", w.Code, w.Body.String())
+	}
+	if _, err := testPool.ExecContext(ctx, "UPDATE sessions SET blocked = true WHERE id = $1", session.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if w := doRequest("GET", "/auth/me", nil, token); w.Code != http.StatusUnauthorized {
+		t.Fatalf("revoked session returned %d: %s", w.Code, w.Body.String())
 	}
 }
